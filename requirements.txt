@@ -1,0 +1,21 @@
+# Ingestion
+pdfplumber
+
+# Indexation et recherche
+chromadb
+FlagEmbedding
+pyyaml
+
+# Génération (LLM local via Ollama)
+ollama
+
+# Interface web
+streamlit
+
+# Tests
+pytest
+
+# Note : FlagEmbedding installe automatiquement torch et transformers
+# (dépendances lourdes, plusieurs Go). Ce sont ces mêmes bibliothèques
+# qui permettent aussi le reranking optionnel (bge-reranker-v2-m3, voir
+# src/rag_core/reranker.py, désactivé par défaut dans config.yaml).

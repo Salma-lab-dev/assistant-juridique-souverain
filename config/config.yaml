@@ -1,0 +1,53 @@
+# Configuration centrale du projet - Assistant Juridique Souverain
+# Rien ne doit être codé en dur dans les scripts : tout passe par ce fichier.
+
+paths:
+  corpus_jsonl: "data/processed/corpus.jsonl"
+  chroma_persist_dir: "data/processed/chroma_db"
+  sparse_weights_jsonl: "data/processed/sparse_weights.jsonl"
+
+embedding:
+  model_name: "BAAI/bge-m3"
+  batch_size: 16
+  # bge-m3 produit des vecteurs normalisés de dimension 1024
+  dimension: 1024
+
+chroma:
+  collection_name: "code_travail"
+  distance_metric: "cosine"
+
+retrieval:
+  top_k: 5
+  # Seuil de confiance sur le score de similarité (recherche sémantique).
+  # En dessous de ce score, le système doit s'abstenir (BF4 / BNF1).
+  #
+  # Calibré empiriquement en Phase 3 (calibrate_threshold.py) sur un
+  # jeu de 50 questions de référence : 0.55 est le seuil qui minimise
+  # les erreurs totales (0 faux positif d'abstention, 100% d'abstention
+  # correcte sur ce jeu). À noter : ce point est étroit (à 0.5 une
+  # erreur réapparaît, à 0.6 aussi) plutôt qu'un large plateau stable —
+  # une limite documentée dans le rapport d'évaluation, à raffiner si
+  # le jeu de questions de référence est élargi.
+  confidence_threshold: 0.55
+
+generation:
+  model_name: "mistral:7b-instruct-q4_0"
+  ollama_host: "http://localhost:11434"
+  # Température basse : on privilégie la fidélité au texte source à la
+  # créativité, cohérent avec l'exigence d'ancrage (BF4 / BNF1).
+  temperature: 0.1
+  max_context_passages: 5
+
+reranking:
+  # DÉSACTIVÉ PAR DÉFAUT : charge un deuxième modèle en mémoire (en
+  # plus de bge-m3 et du LLM), ce qui augmente la consommation de RAM.
+  # À activer seulement après vérification que la machine dispose de
+  # marge suffisante (voir src/rag_core/reranker.py). Extension
+  # justifiée empiriquement par l'évaluation de Phase 3 (précision des
+  # citations : 82,6%, marge de progression identifiée).
+  enabled: false
+  model_name: "BAAI/bge-reranker-v2-m3"
+  # Nombre de candidats remontés par la recherche hybride avant reranking.
+  candidate_pool: 15
+  # Nombre de passages conservés après reranking, transmis au LLM.
+  final_top_k: 5

@@ -1,0 +1,33 @@
+# Environnement Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Modèles et bases de données générés (recréables via les scripts, ne pas versionner : trop volumineux)
+data/processed/chroma_db/
+data/processed/sparse_weights.jsonl
+data/processed/code_du_travail_pages.json
+data/processed/code_du_travail_clean.json
+
+# Résultats d'évaluation (générés, potentiellement volumineux avec les réponses complètes du LLM)
+data/eval/resultats_evaluation.jsonl
+data/eval/rapport_metriques.json
+data/eval/gabarit_questions_a_completer.csv
+
+# Corpus source volumineux (garder le PDF hors Git si l'espace du dépôt est une contrainte ;
+# décommenter la ligne suivante si besoin)
+# data/raw/*.pdf
+
+# Fichiers système / éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs de compilation LaTeX (si le rapport est versionné dans le même dépôt)
+*.aux
+*.log
+*.toc
+*.out
+rapport/test_compile*/
