@@ -51,3 +51,17 @@ reranking:
   candidate_pool: 15
   # Nombre de passages conservés après reranking, transmis au LLM.
   final_top_k: 5
+
+multilingual:
+  # BF7 (extension optionnelle) : couche de normalisation linguistique
+  # (traduction pivot) permettant de comprendre une question posée en
+  # arabe ou en darija transcrite en alphabet arabe. Activé par défaut
+  # car sans coût pour les questions en français (aucun modèle
+  # supplémentaire chargé, zéro appel LLM additionnel si la question ne
+  # contient pas de caractères arabes) — contrairement au reranking, qui
+  # nécessite un modèle en plus en mémoire en permanence.
+  #
+  # Limite assumée : ne détecte que l'alphabet arabe, pas la darija
+  # transcrite en alphabet latin ("arabizi"), qui nécessiterait un
+  # classifieur de langue dédié (voir src/rag_core/translator.py).
+  enabled: false

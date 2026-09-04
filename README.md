@@ -8,8 +8,15 @@ local : aucune donnée (question posée, passage du corpus) n'est jamais
 transmise à un service externe, conformément à l'exigence de
 souveraineté numérique du projet.
 
-> **État : projet complet.** Les trois phases (corpus/indexation,
-> génération/interface, évaluation) sont terminées et testées.
+> **État : cœur du système terminé et évalué.** Les trois phases
+> techniques (corpus/indexation, génération/interface, évaluation
+> quantitative) sont terminées et testées. Une couche d'extension
+> multilingue (BF7, ambition secondaire de l'offre de stage) est
+> implémentée et fonctionnelle, mais non évaluée formellement sur le
+> jeu de test actuel. Restent en cours : la validation qualitative
+> manuelle par relecture (`score_manuel`) et la rédaction du rapport de
+> stage — voir [Limites connues](#limites-connues) et
+> [Perspectives](#perspectives).
 
 ## Sommaire
 
@@ -27,7 +34,8 @@ souveraineté numérique du projet.
 
 ## Résultats
 
-Évaluation sur un jeu de 50 questions de référence :
+Évaluation sur un jeu de 50 questions de référence (droit du travail
+uniquement, en français) :
 
 | Métrique | Résultat |
 |---|---|
@@ -35,11 +43,19 @@ souveraineté numérique du projet.
 | Précision des citations | 87,0 % |
 | Taux d'abstention correcte | 100 % |
 | Faux positifs d'abstention | 0 % |
-| Taux de bonnes réponses (triage qualitatif, 46 questions) | 71,7 % |
+| Taux de bonnes réponses (triage qualitatif, 46/50 questions relues) | 71,7 % |
 
 Seuil de confiance calibré empiriquement à **0,55** (contre 0,45 au
-départ) à partir de ces résultats. Détails complets dans le rapport de
-stage.
+départ), arbitrage assumé en faveur de la fiabilité : minimiser le
+risque de fausse réponse plutôt que l'abstention inutile. Détails
+complets dans le rapport de stage.
+
+> Le triage qualitatif ci-dessus a été réalisé par relecture rapide,
+> **sans validation par un spécialiste juridique** (voir
+> [Limites connues](#limites-connues)) ; le champ `score_manuel` du
+> protocole d'évaluation reste donc partiellement renseigné. Ce jeu de
+> test ne couvre que des questions en français : la couche multilingue
+> (BF7) n'est pas comprise dans ces chiffres.
 
 ## Fonctionnalités
 
@@ -69,9 +85,16 @@ stage.
   l'interface.
 - ✅ **Protocole d'évaluation** automatisé, calibration du seuil, et
   outillage pour la validation qualitative.
+- 🧪 **Extension multilingue — couche pivot (BF7)** : implémentée et
+  activable via `config.yaml` (`multilingual.enabled`). Détecte une
+  question posée en arabe/darija, la traduit vers le français pour la
+  recherche et la génération, puis retraduit la réponse en arabe pour
+  affichage (jamais l'inverse — le texte de loi fait toujours autorité
+  dans sa langue d'origine). **Fonctionnelle mais non couverte par le
+  protocole d'évaluation quantitatif actuel** (jeu de test en français
+  uniquement) — voir [Limites connues](#limites-connues).
 - ⏸️ **Reranking par cross-encodeur** : implémenté (`src/rag_core/reranker.py`)
   mais désactivé par défaut, voir [Limites connues](#limites-connues).
-- ⏳ Extension multilingue (darija/arabe) : non réalisée, objectif secondaire.
 
 ## Architecture
 
@@ -95,6 +118,13 @@ PDF brut (Code du travail)
         │
         ▼
 ┌───────────────────────────────────────────┐
+│  Couche linguistique (BF7, optionnelle)    │
+│  détection langue → traduction → français  │
+│  (traduit pour comprendre, jamais autorité)│
+└───────────────────────────────────────────┘
+        │
+        ▼
+┌───────────────────────────────────────────┐
 │  Cœur RAG                                  │
 │  recherche hybride (dense+sparse, RRF)     │
 │  + récupération directe par n° d'article   │
@@ -103,7 +133,8 @@ PDF brut (Code du travail)
 └───────────────────────────────────────────┘
         │
         ▼
-   Interface Streamlit (sources, scores, confiance)
+   Interface Streamlit (sources, scores, confiance,
+   traduction en aide à la lecture si activée)
 ```
 
 ## Stack technique
@@ -116,6 +147,7 @@ PDF brut (Code du travail)
 | Base vectorielle | `Chroma` | Embarquée, locale, suffisante pour 588 documents |
 | Fusion de classements | RRF (implémentation maison) | Combine deux échelles de score non comparables |
 | LLM de génération | Mistral 7B Instruct (quantifié GGUF) | Local via Ollama, sans API externe |
+| Traduction (BF7) | LLM local via Ollama | Même infrastructure souveraine que la génération, aucun appel externe |
 | Interface | `Streamlit` | Rapide à mettre en œuvre, bon niveau d'abstraction |
 | Config | `PyYAML` | Centralise tous les paramètres |
 | Tests | `pytest` | 23 tests, découpage/RRF/abstention |
@@ -166,6 +198,10 @@ python src\indexing\chroma_client.py
 streamlit run src\interface\app.py
 ```
 
+Pour activer la couche multilingue (BF7) dans l'interface, passer
+`multilingual.enabled: true` dans `config/config.yaml` (voir
+[Configuration](#configuration)).
+
 ### 4. Évaluation
 
 ```powershell
@@ -186,7 +222,8 @@ Assistant juridique/
 ├── src/
 │   ├── ingestion/                 # import, nettoyage, découpage
 │   ├── indexing/                  # embedding (bge-m3), Chroma
-│   ├── rag_core/                  # retriever, confidence, generator, reranker, pipeline
+│   ├── rag_core/                  # retriever, confidence, generator, translator (BF7),
+│   │                               reranker, pipeline
 │   ├── interface/                 # app.py, components.py (Streamlit)
 │   └── evaluation/                # jeu de questions, métriques, calibration
 ├── config/
@@ -199,8 +236,10 @@ Assistant juridique/
 ## Configuration
 
 Tous les paramètres sont centralisés dans `config/config.yaml`, y
-compris le seuil de confiance calibré et l'activation optionnelle du
-reranking.
+compris le seuil de confiance calibré, l'activation optionnelle du
+reranking, et l'activation optionnelle de la couche multilingue
+(`multilingual.enabled`, désactivée par défaut tant qu'elle n'a pas été
+formellement évaluée).
 
 ## Dépannage
 
@@ -230,6 +269,15 @@ solution :
   (`AttributeError: XLMRobertaTokenizer has no attribute
   prepare_for_model`), non résolue après tentative de mise à jour des
   dépendances.
+- **La couche multilingue (BF7) est implémentée mais n'a pas été
+  évaluée quantitativement** : le jeu de 50 questions de référence est
+  entièrement en français, donc les métriques de la section
+  [Résultats](#résultats) ne mesurent en rien la qualité de la
+  détection de langue, de la traduction, ni de l'ancrage des réponses
+  une fois la question traduite. Elle a été testée manuellement de
+  façon ponctuelle, sans protocole systématique. Considérer cette
+  fonctionnalité comme un prototype fonctionnel plutôt que comme un
+  résultat validé.
 - Le système ne fournit pas de conseil juridique personnalisé ; chaque
   réponse rappelle son caractère strictement informatif.
 
@@ -238,7 +286,10 @@ solution :
 - Renforcement du prompt de génération pour réduire les hallucinations
   résiduelles malgré un bon ancrage.
 - Résolution de l'incompatibilité logicielle bloquant le reranking.
-- Extension multilingue (darija, arabe).
+- Construction d'un jeu de questions de référence en arabe/darija et
+  évaluation formelle de la couche multilingue déjà implémentée (BF7),
+  selon le même protocole que le jeu français (rappel, précision des
+  citations, abstention).
 - Élargissement à d'autres corpus juridiques marocains.
 - Validation par un spécialiste juridique, en remplacement du triage
   qualitatif rapide réalisé faute de temps.

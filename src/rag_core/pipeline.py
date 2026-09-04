@@ -19,6 +19,7 @@ from confidence import should_abstain
 from embedding import encode
 from generator import generate_answer
 from retriever import hybrid_search
+from translator import detect_non_french, translate, translate_response_to_arabic
 
 CONFIG_PATH = Path("config/config.yaml")
 
@@ -75,15 +76,34 @@ def answer_question(query: str, config: dict | None = None, verbose: bool = Fals
     """
     config = config or load_config()
 
+    # BF7 : couche de normalisation linguistique. Zéro coût si la
+    # question est déjà en français (cas normal, aucun appel LLM
+    # supplémentaire) ; sinon, traduit vers le français pour comprendre
+    # et rechercher, jamais pour faire autorité (voir translator.py).
+    multilingual_cfg = config.get("multilingual", {})
+    question_originale = query
+    a_ete_traduite = False
+    if multilingual_cfg.get("enabled", False) and detect_non_french(query):
+        if verbose:
+            print("[traduction…]", end=" ", flush=True)
+        query = translate(query, "arabe", "français", config)
+        a_ete_traduite = True
+
     if SALUTATION_RE.match(query):
         if verbose:
             print("[salutation]", end=" ", flush=True)
-        return {
-            "reponse": MESSAGE_SALUTATION,
+        reponse = MESSAGE_SALUTATION
+        resultat = {
+            "reponse": reponse,
             "abstention": False,
             "confiance": 1.0,
             "sources": [],
         }
+        if a_ete_traduite:
+            resultat["question_originale"] = question_originale
+            resultat["question_traduite"] = query
+            resultat["reponse_traduite"] = translate_response_to_arabic(reponse, config)
+        return resultat
 
     # Un seul encodage de la question pour TOUTE la suite du pipeline
     # (recherche hybride + vérification de confiance), plutôt que de
@@ -119,22 +139,34 @@ def answer_question(query: str, config: dict | None = None, verbose: bool = Fals
     if abstention:
         if verbose:
             print("[abstention]", end=" ", flush=True)
-        return {
+        resultat = {
             "reponse": MESSAGE_ABSTENTION,
             "abstention": True,
             "confiance": confiance,
             "sources": [],
         }
+        if a_ete_traduite:
+            resultat["question_originale"] = question_originale
+            resultat["question_traduite"] = query
+            resultat["reponse_traduite"] = translate_response_to_arabic(MESSAGE_ABSTENTION, config)
+        return resultat
 
     if verbose:
         print("[génération LLM…]", end=" ", flush=True)
     reponse = generate_answer(query, passages, config)
-    return {
+    resultat = {
         "reponse": reponse,
         "abstention": False,
         "confiance": confiance,
         "sources": passages,
     }
+    if a_ete_traduite:
+        if verbose:
+            print("[traduction réponse…]", end=" ", flush=True)
+        resultat["question_originale"] = question_originale
+        resultat["question_traduite"] = query
+        resultat["reponse_traduite"] = translate_response_to_arabic(reponse, config)
+    return resultat
 
 
 if __name__ == "__main__":

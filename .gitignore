@@ -31,3 +31,6 @@ Thumbs.db
 *.toc
 *.out
 rapport/test_compile*/
+
+# Secrets locaux (jamais committer)
+.env

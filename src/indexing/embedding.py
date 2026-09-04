@@ -17,6 +17,16 @@ les vecteurs sont produits.
 """
 import os
 
+from dotenv import load_dotenv
+
+# Charge automatiquement les variables définies dans .env (voir
+# .env.example à la racine du projet), si ce fichier existe. Sans effet
+# si absent : ne casse rien pour qui n'utilise pas de .env. Permet
+# notamment de définir HF_TOKEN (supprime l'avertissement "unauthenticated
+# requests" de Hugging Face, et accélère le téléchargement de bge-m3),
+# sans jamais committer de secret dans le code (.env est dans .gitignore).
+load_dotenv()
+
 # Réduit le temps d'import de `transformers` (dépendance de FlagEmbedding),
 # qui scanne par défaut TOUS ses modules internes au démarrage, y compris
 # les intégrations TensorFlow et Flax qu'on n'utilise jamais ici (le

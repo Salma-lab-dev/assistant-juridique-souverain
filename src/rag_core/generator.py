@@ -17,11 +17,15 @@ de sécurité supplémentaire, en complément du seuil de confiance
 (confidence.py) qui empêche déjà d'appeler le LLM en cas de score trop
 faible.
 """
+import os
 import sys
 from pathlib import Path
 
 import ollama
 import yaml
+from dotenv import load_dotenv
+
+load_dotenv()  # charge .env s'il existe (voir .env.example) ; sans effet sinon
 
 CONFIG_PATH = Path("config/config.yaml")
 
@@ -89,7 +93,11 @@ def generate_answer(query: str, passages: list[dict], config: dict | None = None
     fournit.
     """
     config = config or load_config()
-    client = ollama.Client(host=config["generation"]["ollama_host"])
+    # OLLAMA_HOST en variable d'environnement (voir .env.example) prend
+    # le pas sur la config si définie, pratique pour changer de machine
+    # sans modifier config.yaml.
+    ollama_host = os.environ.get("OLLAMA_HOST", config["generation"]["ollama_host"])
+    client = ollama.Client(host=ollama_host)
 
     response = client.chat(
         model=config["generation"]["model_name"],
@@ -98,6 +106,12 @@ def generate_answer(query: str, passages: list[dict], config: dict | None = None
             {"role": "user", "content": build_user_prompt(query, passages, config)},
         ],
         options={"temperature": config["generation"]["temperature"]},
+        # Garde le modèle chargé en mémoire 30 minutes après chaque appel
+        # (au lieu des 5 minutes par défaut d'Ollama), pour éviter de
+        # repayer le chargement du modèle entre deux questions
+        # espacées — utile en particulier pendant une démonstration ou
+        # une session de test avec des pauses.
+        keep_alive="30m",
     )
     return response["message"]["content"].strip() + DISCLAIMER
 

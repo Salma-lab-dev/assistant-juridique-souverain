@@ -87,6 +87,15 @@ if query:
             st.markdown(result["reponse"])
             display_confidence_badge(result["confiance"], result["abstention"])
 
+            # BF7 : si la question a été détectée en arabe/darija et
+            # traduite pour la recherche, on affiche la traduction de la
+            # réponse en repli, clairement identifiée comme une aide à
+            # la lecture et non comme une seconde réponse indépendante.
+            if result.get("reponse_traduite"):
+                with st.expander("🌐 Traduction en arabe (aide à la lecture)"):
+                    st.caption(f"Question comprise en français : {result['question_traduite']}")
+                    st.markdown(result["reponse_traduite"])
+
             if result["sources"]:
                 with st.expander(f"📚 Sources consultées ({len(result['sources'])})"):
                     for source in result["sources"]:
